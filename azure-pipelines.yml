@@ -1,0 +1,43 @@
+trigger:
+- main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  appName: 'teamproject-yashwin252'
+
+steps:
+- task: NodeTool@0
+  inputs:
+    versionSpec: '24.x'
+
+- script: npm test
+  displayName: 'Test application'
+
+- script: zip app.zip server.js package.json
+  displayName: 'Package application'
+
+- publish: app.zip
+  artifact: drop
+
+- task: AzureCLI@2
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  inputs:
+    azureSubscription: 'AzureConnection'
+    scriptType: bash
+    scriptLocation: inlineScript
+    inlineScript: |
+      az deployment group create \
+        --resource-group devops-rg \
+        --template-file main.bicep \
+        --parameters appName=$(appName)
+
+- task: AzureWebApp@1
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  inputs:
+    azureSubscription: 'AzureConnection'
+    appType: 'webAppLinux'
+    appName: '$(appName)'
+    package: '$(System.DefaultWorkingDirectory)/app.zip'
+    startUpCommand: 'npm start'
