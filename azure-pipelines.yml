@@ -4,21 +4,40 @@ trigger:
 pool:
   vmImage: 'ubuntu-latest'
 
+variables:
+  appName: 'teamproject-yashwin252'
+
 steps:
-- task: UsePythonVersion@0
+- task: NodeTool@0
   inputs:
-    versionSpec: '3.12'
+    versionSpec: '24.x'
 
-- script: |
-    pip install -r requirements.txt --target=".python_packages/lib/site-packages"
-    python -m py_compile function_app.py
-    zip -r app.zip function_app.py host.json requirements.txt .python_packages
-  displayName: 'Build and package'
+- script: npm test
+  displayName: 'Test application'
 
-- task: AzureFunctionApp@2
+- script: zip app.zip server.js package.json
+  displayName: 'Package application'
+
+- publish: app.zip
+  artifact: drop
+
+- task: AzureCLI@2
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
   inputs:
     azureSubscription: 'AzureConnection'
-    appType: 'functionAppLinux'
-    isFlexConsumption: true
-    appName: 'q30'
+    scriptType: bash
+    scriptLocation: inlineScript
+    inlineScript: |
+      az deployment group create \
+        --resource-group devops \
+        --template-file main.bicep \
+        --parameters appName=$(appName)
+
+- task: AzureWebApp@1
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  inputs:
+    azureSubscription: 'AzureConnection'
+    appType: 'webAppLinux'
+    appName: '$(appName)'
     package: '$(System.DefaultWorkingDirectory)/app.zip'
+    startUpCommand: 'npm start'
