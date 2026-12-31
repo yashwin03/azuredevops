@@ -29,7 +29,7 @@ steps:
     scriptLocation: inlineScript
     inlineScript: |
       az deployment group create \
-        --resource-group devops-rg \
+        --resource-group devops \
         --template-file main.bicep \
         --parameters appName=$(appName)
 
